@@ -1,0 +1,5 @@
+/build/
+/data/
+/results/local/
+/.venv/
+__pycache__/

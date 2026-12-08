@@ -1,0 +1,187 @@
+{
+  "cpu": "AMD Ryzen 9 8945HX with Radeon Graphics",
+  "kernel": "6.6.87.2-microsoft-standard-WSL2",
+  "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+  "compiler_flags": "-O3 -std=c++17 -Wall -Wextra -pedantic",
+  "python": "3.10.12",
+  "round_budget": 200,
+  "per_run_time_limit_ms": 60000,
+  "exact_timeout_seconds": 120,
+  "repeats": 5,
+  "graphs": [
+    {
+      "id": "ca-GrQc",
+      "family": "合作",
+      "file": "ca-GrQc.edges",
+      "n": 5242,
+      "m": 14484,
+      "max_degree": 81,
+      "sha256": "95353f5e07712a87d34121dcbf0294eddcc0ab1449776eb2db9154fcb732f51b",
+      "source": "https://snap.stanford.edu/data/ca-GrQc.html",
+      "download": "https://snap.stanford.edu/data/ca-GrQc.txt.gz",
+      "archive_sha256": "a254442cdf5d684712578b630c2e0d7543518ab154ef2341cabb607572ce7230"
+    },
+    {
+      "id": "ca-HepPh",
+      "family": "合作",
+      "file": "ca-HepPh.edges",
+      "n": 12008,
+      "m": 118489,
+      "max_degree": 491,
+      "sha256": "6fb30b710eee67f86eeee43ccc11b4360bd97af05ab4faa4ccf64ec5cf977b63",
+      "source": "https://snap.stanford.edu/data/ca-HepPh.html",
+      "download": "https://snap.stanford.edu/data/ca-HepPh.txt.gz",
+      "archive_sha256": "8d679f64ea507834613f4c09e6f692cc8a2405d5a01bfe1ee3b24fbbea1d807f"
+    },
+    {
+      "id": "email-Eu-core",
+      "family": "通信",
+      "file": "email-Eu-core.edges",
+      "n": 1005,
+      "m": 16064,
+      "max_degree": 345,
+      "sha256": "c3d9baa851d1c70fe6bcc3400693c6deb4fed7c98526493dd2f1d5a9bf185850",
+      "source": "https://snap.stanford.edu/data/email-Eu-core.html",
+      "download": "https://snap.stanford.edu/data/email-Eu-core.txt.gz",
+      "archive_sha256": "4b47acdb80197b085fe63c819c357ae488131ee904ed93d1b219a68b0f9e245f"
+    },
+    {
+      "id": "email-Enron",
+      "family": "通信",
+      "file": "email-Enron.edges",
+      "n": 36692,
+      "m": 183831,
+      "max_degree": 1383,
+      "sha256": "59ec1e8d2e58095ee73477818298005bf3382a09bb5a694a0497566839f6db31",
+      "source": "https://snap.stanford.edu/data/email-Enron.html",
+      "download": "https://snap.stanford.edu/data/email-Enron.txt.gz",
+      "archive_sha256": "55cfead79b1f0161786179a48796c2a119bd7026a246238b257b6be9d8b69b68"
+    },
+    {
+      "id": "ego-Facebook",
+      "family": "社交",
+      "file": "ego-Facebook.edges",
+      "n": 4039,
+      "m": 88234,
+      "max_degree": 1045,
+      "sha256": "25a3c3b018d7eacd32dfd27cf7e2561d5da1a7b31ee980fe76068aa76908e4c7",
+      "source": "https://snap.stanford.edu/data/ego-Facebook.html",
+      "download": "https://snap.stanford.edu/data/facebook_combined.txt.gz",
+      "archive_sha256": "125e84db872eeba443d270c70315c256b0af43a502fcfe51f50621166ad035d7"
+    },
+    {
+      "id": "Wiki-Vote",
+      "family": "社交",
+      "file": "Wiki-Vote.edges",
+      "n": 7115,
+      "m": 100762,
+      "max_degree": 1065,
+      "sha256": "86bfad495470f5cd93b08fb11850ad584e5e4fc58b6f47e3ae3425f75280cc54",
+      "source": "https://snap.stanford.edu/data/wiki-Vote.html",
+      "download": "https://snap.stanford.edu/data/wiki-Vote.txt.gz",
+      "archive_sha256": "7d3e53626e14b8b09fb3b396bece9d481ad606bd64ceab066349ff57d4ada7fc"
+    },
+    {
+      "id": "p2p-Gnutella08",
+      "family": "网络基础设施",
+      "file": "p2p-Gnutella08.edges",
+      "n": 6301,
+      "m": 20777,
+      "max_degree": 97,
+      "sha256": "cc1a25ef31a32932df27c8fa94d27ca6da8793cf65420f5587d92829d408ecb0",
+      "source": "https://snap.stanford.edu/data/p2p-Gnutella08.html",
+      "download": "https://snap.stanford.edu/data/p2p-Gnutella08.txt.gz",
+      "archive_sha256": "cb3019062be21e55b03f19a73e88edf34693bafb68ae581621cc7a037fa604a9"
+    },
+    {
+      "id": "as-caida-20071105",
+      "family": "网络基础设施",
+      "file": "as-caida-20071105.edges",
+      "n": 26475,
+      "m": 53381,
+      "max_degree": 2628,
+      "sha256": "bbe0e41bd9a0cf48ba8cb9d8e542d4e86489cf5930dc6e0d0618304b34555e24",
+      "source": "https://snap.stanford.edu/data/as-caida.html",
+      "download": "https://snap.stanford.edu/data/as-caida20071105.txt.gz",
+      "archive_sha256": "34ce3d63dc03bbbabbb05fdb15d5cb7fe52564166d20f860755ca0e794ac057a"
+    },
+    {
+      "id": "star-513",
+      "family": "星形图",
+      "file": "star-513.edges",
+      "n": 513,
+      "m": 512,
+      "max_degree": 512,
+      "sha256": "e6951392b52e8a4e0ba71a3cd24768329281975ab4010c868f93b372dac5bf1d",
+      "optimum": [
+        512,
+        513
+      ]
+    },
+    {
+      "id": "star-4097",
+      "family": "星形图",
+      "file": "star-4097.edges",
+      "n": 4097,
+      "m": 4096,
+      "max_degree": 4096,
+      "sha256": "0dfb302db61c9bafb124258e350e79bfd5e95fbed78567845d86a250c5f0cc28",
+      "optimum": [
+        4096,
+        4097
+      ]
+    },
+    {
+      "id": "star-16385",
+      "family": "星形图",
+      "file": "star-16385.edges",
+      "n": 16385,
+      "m": 16384,
+      "max_degree": 16384,
+      "sha256": "d711c6ad21988ee287a7f63ed13c0acad24b16d760d0b8843ef0436542917962",
+      "optimum": [
+        16384,
+        16385
+      ]
+    },
+    {
+      "id": "bipartite-ring-64",
+      "family": "二分图与正则图的并",
+      "file": "bipartite-ring-64.edges",
+      "n": 1096,
+      "m": 5632,
+      "max_degree": 64,
+      "sha256": "7eabb89d081eefa20eeb0de5e7fcea95d8ef242394505f121ad154a9d0ceca5c",
+      "optimum": [
+        512,
+        72
+      ]
+    },
+    {
+      "id": "bipartite-ring-512",
+      "family": "二分图与正则图的并",
+      "file": "bipartite-ring-512.edges",
+      "n": 8712,
+      "m": 45056,
+      "max_degree": 512,
+      "sha256": "f134b1b8ccb12b306723a50e9f3f320ddfabee3fc50e607db7488d5cb82adb80",
+      "optimum": [
+        4096,
+        520
+      ]
+    },
+    {
+      "id": "bipartite-ring-1024",
+      "family": "二分图与正则图的并",
+      "file": "bipartite-ring-1024.edges",
+      "n": 17416,
+      "m": 90112,
+      "max_degree": 1024,
+      "sha256": "edcd5c0074ed704ff44904e717e4b2751a68af30220ce61a5d9fa8a09f4bc267",
+      "optimum": [
+        8192,
+        1032
+      ]
+    }
+  ]
+}
