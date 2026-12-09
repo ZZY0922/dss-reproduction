@@ -100,12 +100,14 @@ def synthetic_graphs(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("data"))
-    parser.add_argument("--synthetic-only", action="store_true")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--real-only", action="store_true", help="Prepare only the eight SNAP networks")
+    source.add_argument("--synthetic-only", action="store_true", help="Prepare structural test graphs without downloads")
     args = parser.parse_args()
     directory = args.data
     cache = directory / "downloads"
     cache.mkdir(parents=True, exist_ok=True)
-    graphs = list(synthetic_graphs(directory))
+    graphs = [] if args.real_only else list(synthetic_graphs(directory))
     if not args.synthetic_only:
         with ThreadPoolExecutor(max_workers=4) as executor:
             graphs = [

@@ -5,11 +5,12 @@ from collections import defaultdict
 import csv
 from fractions import Fraction
 import json
+from math import ceil, inf
 from pathlib import Path
 from os.path import relpath
 from statistics import median
 
-from run import details, first_hits, write_csv
+from run import details, first_hit, write_csv
 
 LABELS = {"greedy": "Greedy++", "sorting": "GreedySorting++"}
 COLORS = {"greedy": "#184F87", "sorting": "#A93A37"}
@@ -20,98 +21,30 @@ def read_csv(path):
         return list(csv.DictReader(source))
 
 
-def analyze_tolerances(rows, graphs, summary):
+def analyze_tolerances(rows, graphs, optima):
+    names = {graph["id"] for graph in graphs}
     traces = defaultdict(list)
     for row in rows:
-        traces[row["graph"], row["algorithm"], int(row["run"])].append({
-            key: int(row[key])
-            for key in ("round", "best_edges", "best_vertices", "max_load", "time_ns")
-        })
+        if row["graph"] in names:
+            traces[row["graph"], row["algorithm"], int(row["run"])].append({
+                key: int(row[key]) for key in ("round", "best_edges", "best_vertices", "time_ns")
+            })
     sensitivity = []
     for graph in graphs:
         name = graph["id"]
         for algorithm in LABELS:
-            optimum = Fraction(summary[name, algorithm]["optimum"])
+            optimum = optima[name]
             runs = [trace for (g, a, _), trace in traces.items() if (g, a) == (name, algorithm)]
             for target in ("0.95", "0.99", "0.999", "1"):
-                epsilon = 1 - Fraction(target)
-                actual, certified = zip(*(first_hits(trace, optimum, epsilon) for trace in runs))
+                ratio = Fraction(target)
+                actual = [first_hit(trace, optimum, ratio) for trace in runs]
                 sensitivity.append({
                     "graph": name,
                     "algorithm": algorithm,
                     "target_ratio": target,
                     **details("actual", actual),
-                    **details("certified", certified),
                 })
     return sensitivity
-
-
-def plot_trajectories(figures, rows, summary):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    curves = defaultdict(list)
-    names = ("bipartite-ring-512", "email-Enron")
-    for row in rows:
-        if row["graph"] in names and row["run"] == "1":
-            curves[row["graph"], row["algorithm"]].append(row)
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True, layout="constrained")
-    for axis, name in zip(axes, names):
-        for algorithm, label in LABELS.items():
-            trace = curves[name, algorithm]
-            optimum = float(Fraction(summary[name, algorithm]["optimum"]))
-            rounds = [int(row["round"]) for row in trace]
-            best = [int(row["best_edges"]) / int(row["best_vertices"]) for row in trace]
-            upper = [int(row["max_load"]) / t for row, t in zip(trace, rounds)]
-            axis.plot(rounds, [value / optimum for value in best], color=COLORS[algorithm],
-                      linewidth=2, label=label + r" $\rho_t/\rho^\star$")
-            axis.plot(rounds, [value / bound for value, bound in zip(best, upper)],
-                      color=COLORS[algorithm], linestyle="--", linewidth=1.8,
-                      label=label + r" $\rho_t/U_t$")
-        axis.axhline(0.95, color="#747474", linewidth=1, linestyle=":")
-        axis.set_title(name, fontsize=11)
-        axis.set_xlabel("Completed rounds")
-        axis.set_ylim(0, 1.035)
-        axis.set_xscale("log")
-        axis.grid(alpha=0.18)
-        axis.spines[["top", "right"]].set_visible(False)
-    axes[0].set_ylabel("Density ratio")
-    axes[0].legend(fontsize=8, loc="lower right")
-    fig.savefig(figures / "convergence.png", dpi=200, facecolor="white")
-    plt.close(fig)
-
-
-def plot_real_times(figures, real_graphs, summary):
-    import matplotlib.pyplot as plt
-
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True, sharex=True)
-    fig.subplots_adjust(left=0.2, right=0.98, top=0.91, bottom=0.24, wspace=0.13)
-    names = [graph["id"] for graph in real_graphs]
-    for axis, (prefix, title) in zip(axes, (("actual", "95% of exact optimum"),
-                                           ("certified", "95% certified by own bound"))):
-        for offset, (algorithm, label) in zip((-0.13, 0.13), LABELS.items()):
-            time, position = [], []
-            for index, name in enumerate(names):
-                value = summary[name, algorithm][f"{prefix}_ms"]
-                if value:
-                    time.append(float(value))
-                    position.append(index + offset)
-            axis.scatter(time, position, color=COLORS[algorithm], s=38, label=label, zorder=3)
-        axis.scatter([float(summary[name, "greedy"]["exact_ms"]) for name in names],
-                     range(len(names)), label="Exact solver", s=33, color="#53585d",
-                     marker="x", zorder=3)
-        axis.set_title(title, fontsize=11)
-        axis.set_xlabel("Median cumulative time (ms, log scale)")
-        axis.set_xscale("log")
-        axis.set_yticks(range(len(names)), names)
-        axis.grid(axis="x", alpha=0.24)
-        axis.spines[["top", "right"]].set_visible(False)
-    axes[0].invert_yaxis()
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, fontsize=9, loc="lower center", ncol=3, frameon=False)
-    fig.savefig(figures / "real-graph-times.png", dpi=200, facecolor="white")
-    plt.close(fig)
 
 
 def real_table(records, real_graphs):
@@ -120,15 +53,15 @@ def real_table(records, real_graphs):
     for algorithm, label in LABELS.items():
         subset = [row for row in records if row["graph"] in names
                   and row["target_ratio"] == "0.99" and row["algorithm"] == algorithm]
-        for metric, title in (("actual", "实际达标"), ("certified", "完成认证")):
-            hits = [row for row in subset if row[f"{metric}_round"]]
-            rounds = [int(row[f"{metric}_round"]) for row in hits]
-            times = [float(row[f"{metric}_ms"]) for row in hits]
-            span = elapsed = "—"
-            if rounds:
-                span = str(min(rounds)) if min(rounds) == max(rounds) else f"{min(rounds)}–{max(rounds)}"
-                elapsed = f"{median(times):.2f}"
-            lines.append(f"| {label} | {title} | {len(hits)} | {span} | {elapsed} |")
+        hits = [row for row in subset if row["actual_round"]]
+        rounds = [int(row["actual_round"]) for row in hits]
+        times = [float(row["actual_ms"]) for row in hits]
+        span = elapsed = "—"
+        if rounds:
+            first, last = min(rounds), max(rounds)
+            span = str(first) if first == last else f"{first}–{last}"
+            elapsed = f"{median(times):.2f}"
+        lines.append(f"| {label} | {len(hits)} | {span} | {elapsed} |")
     return "\n".join(lines)
 
 
@@ -141,12 +74,10 @@ def paired_results(records, prefix):
     return dict(sorted(pairs.items()))
 
 
-def round_cell(row, key="actual_round"):
-    if row[key]:
-        return f"{int(row[key]):,}"
-    budget = int(row.get("budget") or row["round_budget"])
-    event = "达标" if key == "actual_round" else "认证"
-    return f"{budget:,} 轮内未{event}"
+def round_cell(row):
+    if row["actual_round"]:
+        return f"{int(row['actual_round']):,}"
+    return f"{int(row['budget']):,} 轮内未达标"
 
 
 def case_table(pairs, *, show_target):
@@ -158,20 +89,6 @@ def case_table(pairs, *, show_target):
             cells.append(f"{float(greedy['target_ratio']) * 100:g}%")
         cells.extend([round_cell(greedy), round_cell(sorting)])
         lines.append("| " + " | ".join(cells) + " |")
-    return "\n".join(lines)
-
-
-def stress_table(records):
-    lines = []
-    for name, label in (("hub-first-star-8191", "星形图（8,192 个顶点）"),
-                        ("close-cliques", "CLOSE-CLIQUES")):
-        target = "0.99" if name.startswith("hub") else "0.9999"
-        pair = {row["algorithm"]: row for row in records
-                if row["graph"] == name and row["target_ratio"] == target}
-        for algorithm, method in LABELS.items():
-            row = pair[algorithm]
-            lines.append(f"| {label} | {float(target) * 100:g}% | {method} | "
-                         f"{round_cell(row)} | {round_cell(row, 'certified_round')} |")
     return "\n".join(lines)
 
 
@@ -221,11 +138,106 @@ def plot_cases(figures, stars, paths):
     plt.close(fig)
 
 
+def random_statistics(records):
+    """Keep right-censored trials in rank order, above all observed hits."""
+    groups = defaultdict(list)
+    if len({r["seed"] for r in records}) != len(records):
+        raise ValueError("Duplicate random trial seeds")
+    for row in records:
+        groups[row["family"]].append(row)
+    degrees = sorted((f for f in groups if f.startswith("er")), key=lambda f: float(f[2:]))
+    families = degrees + ["trees"]
+    if len(degrees) != 8 or set(groups) != set(families) or any(len(groups[f]) != 40 for f in families):
+        raise ValueError("Expected 40 trials each for eight independent-edge models and random forests")
+    hits = {}
+    summary = []
+    for family in families:
+        for target in (990, 999, 1000):
+            for algorithm, label in LABELS.items():
+                key = f"{algorithm}_{target}"
+                times = sorted(int(r[key]) if r[key] else inf for r in groups[family])
+                hits[family, target, algorithm] = times
+                middle = median(times)
+                p90 = times[ceil(0.9 * len(times)) - 1]
+                summary.append({
+                    "family": family, "trials": len(times), "vertices": 1200,
+                    "target": f"{target / 10:g}%", "algorithm": label,
+                    "median_round": middle if middle < inf else ">2000",
+                    "p90_round": p90 if p90 < inf else ">2000",
+                    "first_round_hits": times.count(1), "unreached_2000": times.count(inf),
+                })
+    return degrees, hits, summary
+
+
+def random_tables(degrees, hits):
+    def format_round(value):
+        return f"{value:,g}" if value != inf else ">2,000"
+
+    def medians(family, label):
+        cells = [format_round(median(hits[family, q, a]))
+                 for q in (990, 999, 1000) for a in LABELS]
+        return "| " + " | ".join([label] + cells) + " |"
+
+    forest = []
+    for q in (990, 999, 1000):
+        cells = ["最优" if q == 1000 else f"{q / 10:g}%"]
+        for algorithm in LABELS:
+            times = hits["trees", q, algorithm]
+            cells.extend([format_round(median(times)), f"{times[0]}–{times[-1]}"])
+        forest.append("| " + " | ".join(cells) + " |")
+    return {
+        "er_table": "\n".join(medians(f, f[2:]) for f in degrees),
+        "forest_table": "\n".join(forest),
+    }
+
+
+def plot_random(figures, degrees, hits):
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import PercentFormatter, ScalarFormatter
+
+    fig, (er, forest) = plt.subplots(1, 2, figsize=(11, 4.2))
+    fig.subplots_adjust(left=0.075, right=0.98, top=0.88, bottom=0.25, wspace=0.27)
+    x = [float(f[2:]) for f in degrees]
+    for (algorithm, label), marker in zip(LABELS.items(), ("o", "s")):
+        color = COLORS[algorithm]
+        samples = [hits[f, 999, algorithm] for f in degrees]
+        er.fill_between(x, [v[3] for v in samples], [v[35] for v in samples],
+                        color=color, alpha=0.13, linewidth=0)
+        er.plot(x, [median(v) for v in samples], marker=marker, markersize=5,
+                label=label, color=color, linewidth=1.8)
+        times = hits["trees", 999, algorithm]
+        forest.step([40, *times, 650], [0, *range(1, len(times) + 1), len(times)],
+                    color=color, where="post", linewidth=2)
+    er.set_title("Independent edges  ·  99.9% of optimum", pad=10)
+    er.set_xlabel("Expected average degree")
+    er.set_ylabel("First-hit round")
+    er.set_yscale("log")
+    er.set_yticks([1, 3, 10, 30, 100, 300, 600])
+    er.yaxis.set_major_formatter(ScalarFormatter())
+    er.set_xticks([1.1, 1.5, 2, 2.5, 3, 4])
+    forest.set_title("Random forests  ·  99.9% of optimum", pad=10)
+    forest.set_xlabel("Completed rounds")
+    forest.set_ylabel("Fraction of graphs reaching target")
+    forest.set_xlim(40, 650)
+    forest.set_xscale("log")
+    forest.set_xticks([50, 70, 100, 200, 300, 500])
+    forest.set_yticks([0, 10, 20, 30, 40])
+    forest.xaxis.set_major_formatter(ScalarFormatter())
+    forest.yaxis.set_major_formatter(PercentFormatter(40))
+    for axis in (er, forest):
+        axis.spines[["top", "right"]].set_visible(False)
+        axis.grid(alpha=0.2)
+        axis.minorticks_off()
+    fig.legend(*er.get_legend_handles_labels(), loc="lower center", ncol=2, frameon=False)
+    fig.savefig(figures / "random-graphs.png", dpi=180, facecolor="white")
+    plt.close(fig)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, default=Path("results/wsl-baseline"))
     parser.add_argument("--hard-cases", type=Path, default=Path("results/hard-cases"))
-    parser.add_argument("--stress", type=Path, default=Path("results/stress"))
+    parser.add_argument("--random", type=Path, default=Path("results/random"))
     parser.add_argument("--output", type=Path, default=Path("report.md"))
     parser.add_argument("--figures", type=Path, default=Path("figures"))
     parser.add_argument("--reuse-figures", action="store_true",
@@ -233,33 +245,39 @@ def main():
     args = parser.parse_args()
     args.figures.mkdir(parents=True, exist_ok=True)
     info = json.loads((args.results / "manifest.json").read_text(encoding="utf-8"))
-    graphs = info["graphs"]
-    real_graphs = [graph for graph in graphs if "source" in graph]
+    real_graphs = [graph for graph in info["graphs"] if "source" in graph]
+    if not real_graphs:
+        parser.error("The baseline results must include the SNAP networks")
     rows = read_csv(args.results / "rounds.csv")
-    summaries = read_csv(args.results / "summary.csv")
-    summary = {(row["graph"], row["algorithm"]): row for row in summaries if row["epsilon"] == "0.05"}
-    sensitivity = analyze_tolerances(rows, graphs, summary)
+    optima = {row["graph"]: Fraction(int(row["best_edges"]), int(row["best_vertices"]))
+              for row in read_csv(args.results / "exact.csv")}
+    sensitivity = analyze_tolerances(rows, real_graphs, optima)
     sensitivity_path = args.results / "sensitivity.csv"
     write_csv(sensitivity_path, sensitivity[0].keys(), sensitivity)
     hard = read_csv(args.hard_cases / "summary.csv")
-    stress = read_csv(args.stress / "summary.csv")
     stars = paired_results(hard, "clique-stars-")
     paths = paired_results(hard, "pair-")
+    trials = read_csv(args.random / "all_trials.csv")
+    degrees, hits, statistics = random_statistics(trials)
+    write_csv(args.random / "summary.csv", statistics[0].keys(), statistics)
     if args.reuse_figures:
-        for filename in ("convergence.png", "real-graph-times.png", "hard-cases.png"):
+        for filename in ("hard-cases.png", "random-graphs.png"):
             if not (args.figures / filename).is_file():
                 parser.error(f"Missing existing figure: {args.figures / filename}")
     else:
-        plot_trajectories(args.figures, rows, summary)
-        plot_real_times(args.figures, real_graphs, summary)
+        import matplotlib
+        matplotlib.use("Agg")
+
         plot_cases(args.figures, stars, paths)
+        plot_random(args.figures, degrees, hits)
 
     def link(path):
         return Path(relpath(path, args.output.parent)).as_posix()
 
     values = {
+        **random_tables(degrees, hits),
+        "random": link(args.random),
         "real_table": real_table(sensitivity, real_graphs),
-        "stress_table": stress_table(stress),
         "star_table": case_table(stars, show_target=False),
         "path_table": case_table(paths, show_target=True),
         "real_count": str(len(real_graphs)),
@@ -267,13 +285,13 @@ def main():
         "budget": str(info["round_budget"]),
         "baseline": link(args.results),
         "hard": link(args.hard_cases),
-        "stress": link(args.stress),
         "figures": link(args.figures),
         "repo": link(Path(__file__).resolve().parents[1]),
     }
     report = Path(__file__).with_name("report-template.md").read_text(encoding="utf-8")
     for name, value in values.items():
         report = report.replace("@@" + name + "@@", value)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(report, encoding="utf-8")
 
 

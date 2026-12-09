@@ -5,9 +5,12 @@ from fractions import Fraction
 from itertools import combinations
 import math
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from prepare import write_graph
-from run import ALGORITHMS, check_trace, first_hits, run, write_csv
+from run import ALGORITHMS, check_trace, first_hit, run, write_csv
 
 
 STAR_LEAVES = (127, 511, 2047, 8191)
@@ -39,7 +42,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, default=Path("build/dss_bench"))
     parser.add_argument("--data", type=Path, default=Path("data/stress"))
-    parser.add_argument("--out", type=Path, default=Path("results/stress"))
+    parser.add_argument("--out", type=Path, default=Path("results/local/stress"))
     args = parser.parse_args()
     args.data.mkdir(parents=True, exist_ok=True)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -59,7 +62,12 @@ def main():
             traces.extend({"graph": name, "algorithm": algorithm, **row} for row in trace)
             for target in targets:
                 ratio = Fraction(target)
-                actual, certified = first_hits(trace, optimum, 1 - ratio)
+                actual = first_hit(trace, optimum, ratio)
+                certified = next((
+                    row for row in trace
+                    if Fraction(row["best_edges"], row["best_vertices"])
+                    >= ratio * Fraction(row["max_load"], row["round"])
+                ), None)
                 if graph["family"] == "star" and algorithm == "sorting":
                     if not certified or certified["round"] != math.ceil(ratio * graph["n"]):
                         raise AssertionError(f"Star certification does not match formula on {name}")

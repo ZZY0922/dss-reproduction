@@ -46,9 +46,8 @@ def measure(exe, path, graph, algorithm, optimum, target, budget):
             budget = ((graph["n"] - 1) // 2) ** 2
         if graph["family"] == "clique-stars":
             budget = 2
-    ratio = Fraction(target)
-    goal = ratio * optimum
-    first = certified = exact = None
+    goal = Fraction(target) * optimum
+    first = exact = None
     previous = None
     events = []
     with TemporaryFile() as output:
@@ -63,11 +62,9 @@ def measure(exe, path, graph, algorithm, optimum, target, budget):
             changed = previous is None or previous[0] * v != e * previous[1]
             if first is None and e * goal.denominator >= v * goal.numerator:
                 first = t
-            if certified is None and e * t * ratio.denominator >= v * load * ratio.numerator:
-                certified = t
             if exact is None and e * optimum.denominator == optimum.numerator * v:
                 exact = t
-            if changed or t in (first, certified, exact, budget):
+            if changed or t in (first, exact, budget):
                 events.append(dict(graph=graph["id"], algorithm=algorithm, round=t,
                                    best_edges=e, best_vertices=v, max_load=load, time_ns=ns))
             previous = (e, v)
@@ -80,7 +77,7 @@ def measure(exe, path, graph, algorithm, optimum, target, budget):
     summary = dict(graph=graph["id"], algorithm=algorithm, n=graph["n"], m=graph["m"],
                    max_degree=graph["max_degree"], optimum=str(optimum), target_ratio=target,
                    budget=budget, actual_round=first, optimal_round=exact,
-                   certified_round=certified, sha256=graph["sha256"])
+                   sha256=graph["sha256"])
     return summary, events
 
 

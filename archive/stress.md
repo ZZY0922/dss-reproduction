@@ -1,5 +1,7 @@
 # 迭代收敛与认证压力测试
 
+此页归档了早期的认证实验与配套图表。当前实验的复现入口见 [项目说明](../README.md)。[早期收敛曲线](figures/convergence.png) · [早期计时对比](figures/real-graph-times.png)
+
 使用主实验的两种算法与固定编号平局规则。每个实例先求精确最优密度，再逐轮记录历史最佳密度 $\rho_t$ 和上界 $U_t=\max_v\ell_v^{(t)}/t$。本组比较确定性的首次轮数，每个配置运行一次。
 
 ## 1. 星形图上的认证延迟
@@ -39,4 +41,4 @@ Greedy++ 第 2 轮取得的密度为最优值的 99.9775%，直到第 288 轮才
 
 SODA 2022 给出的 $O(\Delta\ln n/(\rho^\star\varepsilon^2))$ 是获得近似解的充分轮数。星形图结果量化了固定平局规则下认证对 $\Delta/\rho^\star$ 的依赖，CLOSE-CLIQUES 结果展示了严格精度下的解质量停滞。验证该上界的紧性还需要与其参数依赖相匹配的近似解轮数下界。 [SODA 2022 定理 4.1](https://doi.org/10.1137/1.9781611977073.64)
 
-[生成和测试脚本](scripts/stress.py) · [逐图结果](results/stress/summary.csv) · [逐轮记录](results/stress/rounds.csv)
+[生成和测试脚本](stress.py) · [逐图结果](results/stress/summary.csv) · [逐轮记录](results/stress/rounds.csv)

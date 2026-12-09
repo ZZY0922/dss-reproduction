@@ -1,9 +1,9 @@
 # 最密子图实验：Greedy++ 与 GreedySorting++
 
-本实验比较 Greedy++ 与 GreedySorting++ 找到给定精度的解以及通过负载上界认证该解所需的轮数。报告以 8 张 SNAP 网络为基准，重点分析星形图、四点团与双星、双路径等构造上的收敛行为。每个输入均以整数最大流求得的最优密度为对照。
+本实验比较 Greedy++ 与 GreedySorting++ 首次达到给定精度所需的轮数。报告涵盖 8 张 SNAP 网络、320 张独立随机图和 40 张随机森林，并分析四点团与双星、双路径等构造上的收敛行为。每个输入均以整数最大流求得的最优密度为对照。
 
 - [实验报告](report.md) · [构造图上的首次达标轮数图](figures/hard-cases.png)
-- [星形图与 CLOSE-CLIQUES 压力测试](stress.md)
+- [随机图与随机森林的收敛图](figures/random-graphs.png) · [分组统计](results/random/summary.csv) · [逐图结果与种子](results/random/all_trials.csv)
 - [解质量收敛难例、证明和逐图结果](hard-cases.md)
 - [基准实验逐图汇总](results/wsl-baseline/summary.csv)
 - [补充精度阈值的逐图结果](results/wsl-baseline/sensitivity.csv)
@@ -13,31 +13,45 @@
 
 ## 复现实验
 
-在 Linux 或 WSL 中运行。计算部分使用支持 C++17 的 g++，实验驱动使用 Python 3.10+，下载 SNAP 图需要 curl。只有绘图依赖 Matplotlib。所有命令均从仓库根目录执行。
+### 用已保存的结果生成报告
 
-```bash
-mkdir -p build
-g++ -O3 -std=c++17 -Wall -Wextra -pedantic src/benchmark.cpp -o build/dss_bench
-
-python3 scripts/check.py
-python3 scripts/prepare.py
-python3 scripts/run.py --out results/local
-```
-
-正式数据包括 8 张 SNAP 真实图和 6 个构造实例。下载和预处理生成的文件放在 data/。只想核对实现时，可先执行 python3 scripts/prepare.py --synthetic-only，再运行实验驱动。每次正式运行默认做 5 次计时重复，迭代算法最多 200 轮、每次运行最多 60 秒（在轮末检查）。每个精确求解进程的上限为 120 秒。
-
-报告生成器读取 results/wsl-baseline、results/stress 和 results/hard-cases 三组已保存的结果。正文模板位于 [scripts/report-template.md](scripts/report-template.md)。执行以下命令即可重新生成报告、统计表和图。
+在项目根目录执行以下命令。报告读取 `results/wsl-baseline`、`results/random` 和 `results/hard-cases`，按 [报告模板](scripts/report-template.md) 生成正文和两张图。
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-report.txt
-python scripts/report.py --results results/wsl-baseline --output report.md --figures figures
+python scripts/report.py
 ```
 
-编译完成后，运行 `python3 scripts/stress.py` 可以生成压力测试的图与轮数记录。
+### 从图数据复跑
 
-运行 `python3 scripts/hard_cases.py` 可复现路径和四点团难例。脚本调用同一 C++ 程序，以整数交叉相乘检查每一轮的密度与上界，保存首次达标轮次和密度改善记录。
+在 Linux 或 WSL 中执行。求解器使用支持 C++17 的 g++。下载 SNAP 图需要 curl，实验脚本使用 Python 3.10 或更高版本。复跑结果统一写入 `results/local/`。
+
+```bash
+mkdir -p build
+g++ -O3 -std=c++17 -Wall -Wextra -pedantic src/benchmark.cpp -o build/dss_bench
+python -m pip install numpy==2.2.6
+
+python scripts/check.py
+python scripts/prepare.py --real-only
+python scripts/run.py --out results/local/wsl-baseline
+python scripts/random_graphs.py --out results/local/random
+python scripts/hard_cases.py --out results/local/hard-cases
+
+python scripts/report.py \
+  --results results/local/wsl-baseline \
+  --random results/local/random \
+  --hard-cases results/local/hard-cases \
+  --output results/local/report.md \
+  --figures results/local/figures
+```
+
+- **真实网络。** `prepare.py --real-only` 准备 8 张 SNAP 网络。基准测试默认重复 5 次，每次迭代最多 200 轮、60 秒，时间在轮末检查。每次精确求解的进程上限为 120 秒。保存的基准原始日志还包含早期的 6 个构造实例。报告按清单中的数据来源筛选 SNAP 网络，再计算 95%、99%、99.9% 和精确最优四档的首次达标指标。
+- **随机图与随机森林。** 运行环境为 Python 3.10.12 和 NumPy 2.2.6。逐图文件中 `family` 与 `seed` 指定模型和种子。独立随机图以 `er` 开头，后接期望平均度，随机森林记为 `trees`。后缀 `_990`、`_999`、`_1000` 表示达到 99%、99.9% 和精确最优的首次轮数，空白表示 2,000 轮内未达标。`_first` 是首轮最佳密度与最优密度之比。脚本按 40、250、2,000 轮逐档扩大预算，每档从零负载开始，按最后一次运行的轨迹统计。
+- **构造难例。** `hard_cases.py` 生成路径与四点团构造，校验解析最优值，记录首次达标、精确最优轮数和最佳密度改善。预算见 [构造难例的逐图汇总](results/hard-cases/summary.csv)。
+
+早期的压力测试、图表和复现脚本集中放在 [实验归档](archive/stress.md)。
 
 ## 文件格式与接口
 

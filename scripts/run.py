@@ -1,4 +1,4 @@
-"""Run paired benchmarks in one environment and summarize both stopping times."""
+"""Run paired benchmarks and summarize first hits against the exact optimum."""
 
 import argparse
 import csv
@@ -32,18 +32,12 @@ def write_csv(path, fields, rows):
         writer.writerows(rows)
 
 
-def first_hits(trace, optimum, epsilon):
-    threshold = 1 - epsilon
-    actual = next((
+def first_hit(trace, optimum, target):
+    threshold = target * optimum
+    return next((
         row for row in trace
-        if Fraction(row["best_edges"], row["best_vertices"]) >= threshold * optimum
+        if Fraction(row["best_edges"], row["best_vertices"]) >= threshold
     ), None)
-    certified = next((
-        row for row in trace
-        if Fraction(row["best_edges"], row["best_vertices"])
-        >= threshold * Fraction(row["max_load"], row["round"])
-    ), None)
-    return actual, certified
 
 
 def check_trace(trace, optimum):
@@ -138,13 +132,13 @@ def main():
         exact_ms = round(median(row["time_ns"] for row in exact_results) / 1e6, 6)
         for algorithm, runs in cases.items():
             for epsilon in TOLERANCES:
-                actual, certified = zip(*(first_hits(trace, optimum, epsilon) for trace in runs))
+                actual = [first_hit(trace, optimum, 1 - epsilon) for trace in runs]
                 summaries.append({
                     "graph": name, "algorithm": algorithm, "epsilon": str(float(epsilon)),
                     "optimum": str(optimum), "exact_ms": exact_ms,
                     "completed_rounds_min": min(len(trace) for trace in runs),
                     "completed_rounds_max": max(len(trace) for trace in runs),
-                    **details("actual", actual), **details("certified", certified),
+                    **details("actual", actual),
                 })
         # Keep a usable prefix on disk if a subsequent graph fails or times out.
         write_csv(args.out / "rounds.csv", traces[0].keys(), traces)
